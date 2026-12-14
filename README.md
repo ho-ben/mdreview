@@ -37,3 +37,19 @@ Choose **••• → Saved checklists & backups** to switch files, see progres
 Describe the source section, subsection and line above the comparison. These are searchable. After the comparison leave a blank line and add Markdown evidence tables, notes, or a fourth-level heading. Wide equations and tables scroll independently. Use superscript and subscript tags or TeX math such as `$x_i$`, `$$\\Delta=2$$`, `\\(x\\)` and `\\[x\\]`. KaTeX and its fonts are bundled for offline viewing. Unsupported expressions fall back to the original text. Full LaTeX document compilation and bibliography resolution are outside this viewer.
 
 When reopening an updated file with the same document title, go to **Saved checklists & backups → Copy earlier responses**. This option appears when a saved review has answers that can fill untouched items with identical IDs, titles, labels and comparison text. Notes and source locations can differ. Review the new context before keeping a previous decision.
+
+## Other comments
+
+End each checklist with the optional **Other comments** item shown in the downloadable template. Keep the ID `NOTES` and second column label `Comment only`. The app saves and exports this entry without a vote and excludes it from progress totals.
+
+```md
+## General feedback
+
+### NOTES · Other comments
+
+Leave any remaining questions, concerns or suggestions here. This item is optional.
+
+| Scope | Comment only | Your response |
+| --- | --- | --- |
+| Whole checklist | No decision needed. |  |
+```

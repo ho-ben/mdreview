@@ -42,6 +42,16 @@ $$\\Delta = \\bar{x}_A - \\bar{x}_B = 2$$
 | Delete this text | Proposed deletion | Your response |
 | --- | --- | --- |
 | ~~Further research is needed.~~ | Delete this sentence. |  |
+
+## General feedback
+
+### NOTES · Other comments
+
+Leave any remaining questions, concerns or suggestions here. This item is optional.
+
+| Scope | Comment only | Your response |
+| --- | --- | --- |
+| Whole checklist | No decision needed. |  |
 `;
 function esc(s){return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')}
 // Tokenize TeX before Markdown interprets subscripts, escapes or emphasis.
@@ -87,9 +97,10 @@ function md(s){
 function cells(s){return s.trim().slice(1,-1).split(/(?<!\\)\|/).map(x=>x.trim())}
 function encode(i){
  if(!i.status&&!i.note)return '';
- return (i.status||'Pending')+(i.note?' <br> '+esc(i.note).replaceAll('|','&#124;').replaceAll('\n','<br>').replace(/^ +| +$/g,m=>'&#32;'.repeat(m.length)):'');
+ return (i.commentOnly?'Comment':i.status||'Pending')+(i.note?' <br> '+esc(i.note).replaceAll('|','&#124;').replaceAll('\n','<br>').replace(/^ +| +$/g,m=>'&#32;'.repeat(m.length)):'');
 }
-function decode(s){
+function decode(s,commentOnly){
+ if(commentOnly&&s.startsWith('Comment <br> '))s='Pending'+s.slice(7);
  let m=s.match(/^(Accepted|Rejected|Pending)(?: <br> (.*))?$/);
  return m?{status:m[1]==='Pending'?'':m[1],note:(m[2]||'').replaceAll('<br>','\n').replaceAll('&#32;',' ').replaceAll('&#124;','|').replaceAll('&quot;','"').replaceAll('&gt;','>').replaceAll('&lt;','<').replaceAll('&amp;','&')}:{status:'',note:s};
 }
@@ -107,7 +118,8 @@ function parse(raw){
   let labels=cells(lines[t]), row=t+2, data=cells(lines[row]||'');
   if(ids.has(h[1])||labels.length!==3||data.length!==3||!/^\|.*-.*\|/.test(lines[t+1])||!/^\|.*\|\s*$/.test(lines[row])||lines[row+1]?.startsWith('|'))throw Error('Check the ID and table for '+h[1]);
   ids.add(h[1]);
-  items.push({id:h[1],name:h[2],section,labels,data,row,meta:lines.slice(a+1,t).join('\n'),extra:lines.slice(row+1,b).join('\n'),...decode(data[2])});
+  const commentOnly=h[1]==='NOTES'&&labels[1]==='Comment only';
+  items.push({commentOnly,id:h[1],name:h[2],section,labels,data,row,meta:lines.slice(a+1,t).join('\n'),extra:lines.slice(row+1,b).join('\n'),...decode(data[2],commentOnly)});
   a=b;
  }
  if(!items.length||items.length!==lines.filter(l=>/^\|.*\|\s*Your response\s*\|\s*$/i.test(l)).length)throw Error('Use the checklist template with one three-column table per numbered edit.');
@@ -142,11 +154,12 @@ function restore(k){
  load(s.raw,s.name,k,s.index);
 }
 function progress(){
- const n=doc.items.filter(i=>i.status).length;
- return n+' of '+doc.items.length+' reviewed<progress max="'+doc.items.length+'" value="'+n+'"></progress>';
+ const total=doc.items.filter(i=>!i.commentOnly).length;
+ const n=doc.items.filter(i=>!i.commentOnly&&i.status).length;
+ return n+' of '+total+' reviewed<progress max="'+(total||1)+'" value="'+n+'"></progress>';
 }
 function matches(i){
- return (!filter||(filter==='Notes'?i.note:(i.status||'Pending')===filter))&&[i.id,i.section,i.name,i.meta,i.extra,...i.data.slice(0,2),i.note].join(' ').toLowerCase().includes(query.toLowerCase());
+ return (!filter||(filter==='Notes'?i.note:!i.commentOnly&&(i.status||'Pending')===filter))&&[i.id,i.section,i.name,i.meta,i.extra,...i.data.slice(0,2),i.note].join(' ').toLowerCase().includes(query.toLowerCase());
 }
 function list(scroll=false){
  if(!$('list'))return;
@@ -184,20 +197,24 @@ function arrows(){
 function render(){
  const i=current();
  $('article').innerHTML='<div class="row"><div class="eyebrow">'+esc(i.section)+' &nbsp; / &nbsp; '+esc(i.id)+'</div><div class="tag" id="status"></div></div><h1>'+esc(i.name)+'</h1><div class="meta">'+md(i.meta)+'</div><div class="compare">'+[0,1].map(n=>'<section><div class="eyebrow">'+esc(i.labels[n])+'</div>'+md(i.data[n])+'</section>').join('')+'</div><div class="note">'+md(i.extra)+'</div>';
+ if(i.commentOnly)$('article').querySelector('.compare').remove();
+ $('accept').hidden=$('reject').hidden=i.commentOnly;
+ $('comment').rows=i.commentOnly?8:3;
+ $('comment').placeholder=i.commentOnly?'Add any other comments…':'Suggest a change or leave a note…';
  $('comment').value=i.note;
  if(!compact.matches)sidebar();
  update();
 }
 function update(){
  const i=current();
- $('status').textContent=i.status||'Pending';
+ $('status').textContent=i.commentOnly?'Optional':i.status||'Pending';
  $('accept').setAttribute('aria-pressed',i.status==='Accepted');
  $('reject').setAttribute('aria-pressed',i.status==='Rejected');
  if($('meter'))$('meter').innerHTML=progress();
  list(true);arrows();persist();
 }
 function go(n){if(n<0)return;if(document.activeElement===$('comment'))$('comment').blur();dialog.close();index=n;render();window.scrollTo(0,0)}
-function decide(s){const i=current();i.status=i.status===s?'':s;update()}
+function decide(s){const i=current();if(i.commentOnly)return;i.status=i.status===s?'':s;update()}
 function modal(title,html){
  $('caption').textContent=title;$('panel').innerHTML=html;
  if(!dialog.open)dialog.showModal();
@@ -225,7 +242,7 @@ $('file').onchange=async e=>{
  try{load(await f.text(),f.name)}catch(err){modal('Could not open checklist',esc(err.message)+'<button id="showFormat">View format</button>');$('showFormat').onclick=formatHelp}
 };
 function formatHelp(){
- modal('Checklist format','<p>Start with a # title and ## sections. Give each edit a unique ID followed by a spaced middle dot and its title. Use one table row per edit. Keep “Your response” as the last column. Escape literal pipes with a backslash. Add notes, evidence tables or equations after a blank line. Use $x$ for inline math or $$x^2$$ for display math. Use a fourth-level heading for an exhibit.</p><button id="copy">Copy template</button><button id="share">Share template</button><button id="sample">Download template.md</button><pre>'+esc(template)+'</pre>');
+ modal('Checklist format','<p>Start with a # title and ## sections. Give each edit a unique ID followed by a spaced middle dot and its title. Use one table row per edit. Keep “Your response” as the last column. Escape literal pipes with a backslash. Add notes, evidence tables or equations after a blank line. Use $x$ for inline math or $$x^2$$ for display math. Use a fourth-level heading for an exhibit. Keep the final NOTES item for optional comments.</p><button id="copy">Copy template</button><button id="share">Share template</button><button id="sample">Download template.md</button><pre>'+esc(template)+'</pre>');
  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(template);$('copy').textContent='Copied'}catch{$('copy').textContent='Select the example below to copy'}};
  $('sample').onclick=()=>download(template,'template.md');
  $('share').onclick=async()=>{try{if(navigator.share)await navigator.share({title:'MD Review template',text:template});else $('copy').click()}catch{}};
@@ -288,7 +305,7 @@ function showLibrary(){
  entries.map((s,j)=>{
   const items=parse(s.raw).items;
   return '<button data-key="'+j+'">'+(j===0?'✓ Current · ':'')+esc(s.title)+
-   '<br><small>'+esc(s.name)+' · '+items.filter(i=>i.status).length+' of '+items.length+' reviewed'+
+   '<br><small>'+esc(s.name)+' · '+items.filter(i=>!i.commentOnly&&i.status).length+' of '+items.filter(i=>!i.commentOnly).length+' reviewed'+
    '<br>Edit '+esc(items[s.index].id)+(s.updated?' · '+new Date(s.updated).toLocaleString():'')+'</small></button>';
  }).join(''));
  $('panel').querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>{
