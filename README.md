@@ -18,7 +18,7 @@ Use a unique ID, space, middle dot and space before each item title. Follow the 
 | We studied this. | We studied **reading**. |  |
 ```
 
-The response cell stores Accepted, Rejected or Pending with an optional comment following a spaced HTML line break. Exported files can be opened again. Text formatting is supported. External links display as text and images are omitted.
+The response cell stores Accepted, Rejected or Pending with an optional comment following a spaced HTML line break. Exported files can be opened again. Text formatting is supported. HTTP and HTTPS links open separately. Local references display as text and images are omitted.
 
 ## Storage
 
@@ -31,3 +31,9 @@ Serve the folder on localhost or HTTPS. Bump the service worker cache version af
 Choose **••• → Saved checklists & backups** to switch files, see progress or open another Markdown file. Each import is independent, even when filenames match.
 
 **Back up all** downloads one unencrypted JSON file containing all checklist text, decisions, comments, positions and the active checklist. Store it privately. To transfer reviews, choose **Restore backup** on the destination device, select the JSON file and confirm. Exact matches are reused. Different versions are added as separate copies. This is a manual snapshot. Download a fresh copy after further edits. The main download button still exports just the current review as Markdown.
+
+## Scientific reviews
+
+Describe the source section, subsection and line above the comparison. These are searchable. After the comparison leave a blank line and add Markdown evidence tables, notes, or a fourth-level heading. Wide equations and tables scroll independently. Use superscript and subscript tags or TeX math such as `$x_i$`, `$$\\Delta=2$$`, `\\(x\\)` and `\\[x\\]`. KaTeX and its fonts are bundled for offline viewing. Unsupported expressions fall back to the original text. Full LaTeX document compilation and bibliography resolution are outside this viewer.
+
+When reopening an updated file with the same document title, go to **Saved checklists & backups → Copy earlier responses**. This option appears when a saved review has answers that can fill untouched items with identical IDs, titles, labels and comparison text. Notes and source locations can differ. Review the new context before keeping a previous decision.

@@ -24,6 +24,15 @@ Try accepting or rejecting this edit. Tap the same choice again to clear it.
 | --- | --- | --- |
 | We studied how readers make decisions. | Each reader compared two versions of a passage. |  |
 
+#### Example evidence
+
+| Group | Mean | $N$ |
+| --- | ---: | ---: |
+| A | 8 | 20 |
+| B | 6 | 20 |
+
+$$\\Delta = \\bar{x}_A - \\bar{x}_B = 2$$
+
 ## Discussion
 
 ### 02a · Remove repetition
@@ -35,8 +44,45 @@ Try accepting or rejecting this edit. Tap the same choice again to clear it.
 | ~~Further research is needed.~~ | Delete this sentence. |  |
 `;
 function esc(s){return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')}
+// Tokenize TeX before Markdown interprets subscripts, escapes or emphasis.
+// Only KaTeX-generated markup is inserted after sanitizing the imported file.
+const equations=[];
+marked.use({extensions:[{
+ name:'equation',level:'inline',
+ start(src){return src.search(/\$|\\[[(]/)},
+ tokenizer(src){
+  const m=/^(?:\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\((.+?)\\\)|\$(?![\s$])((?:\\.|[^$\n\\])+?)(?<!\s)\$(?![\d[]))/.exec(src);
+  if(m)return {type:'equation',raw:m[0],tex:m[1]??m[2]??m[3]??m[4],display:!!(m[1]||m[2])};
+ },
+ renderer(token){return '<span data-eq="'+(equations.push(token)-1)+'"></span>'}
+}]});
 function md(s){
- return DOMPurify.sanitize(marked.parse(s),{ALLOWED_TAGS:['p','strong','em','del','b','i','br','sub','sup','ul','ol','li','pre','code','h1','h2','h3','h4','blockquote','hr','table','thead','tbody','th','tr','td'],ALLOWED_ATTR:[]});
+ equations.length=0;
+ const box=document.createElement('div');
+ box.innerHTML=DOMPurify.sanitize(marked.parse(s),{
+  ALLOWED_TAGS:['p','strong','em','del','b','i','br','sub','sup','ul','ol','li','pre','code','h1','h2','h3','h4','blockquote','hr','table','thead','tbody','th','tr','td','span','a','caption','tfoot','mark'],
+  ALLOWED_ATTR:['data-eq','align','href','colspan','rowspan'],ALLOW_DATA_ATTR:false
+ });
+ for(const el of box.querySelectorAll('span[data-eq]')){
+  const eq=equations[Number(el.dataset.eq)];
+  if(!eq?.tex)continue;
+  try{
+   katex.render(eq.tex,el,{displayMode:eq.display,trust:false,maxExpand:500,maxSize:20});
+   el.className=eq.display?'formula block':'formula';
+  }catch{el.textContent=eq.raw;el.className='tex-fallback'}
+ }
+ for(const a of box.querySelectorAll('a')){
+  if(/^https?:\/\//i.test(a.getAttribute('href')||'')){
+   a.target='_blank';a.rel='noreferrer noopener';
+  }else a.removeAttribute('href');
+ }
+ for(const table of box.querySelectorAll('table')){
+  const wrap=document.createElement('div');
+  wrap.className='table-scroll';wrap.tabIndex=0;
+  wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Scrollable table');
+  table.replaceWith(wrap);wrap.append(table);
+ }
+ return box.innerHTML;
 }
 function cells(s){return s.trim().slice(1,-1).split(/(?<!\\)\|/).map(x=>x.trim())}
 function encode(i){
@@ -100,7 +146,7 @@ function progress(){
  return n+' of '+doc.items.length+' reviewed<progress max="'+doc.items.length+'" value="'+n+'"></progress>';
 }
 function matches(i){
- return (!filter||(filter==='Notes'?i.note:(i.status||'Pending')===filter))&&[i.id,i.section,i.name,...i.data.slice(0,2),i.note].join(' ').toLowerCase().includes(query.toLowerCase());
+ return (!filter||(filter==='Notes'?i.note:(i.status||'Pending')===filter))&&[i.id,i.section,i.name,i.meta,i.extra,...i.data.slice(0,2),i.note].join(' ').toLowerCase().includes(query.toLowerCase());
 }
 function list(scroll=false){
  if(!$('list'))return;
@@ -179,7 +225,7 @@ $('file').onchange=async e=>{
  try{load(await f.text(),f.name)}catch(err){modal('Could not open checklist',esc(err.message)+'<button id="showFormat">View format</button>');$('showFormat').onclick=formatHelp}
 };
 function formatHelp(){
- modal('Checklist format','<p>Start with a # title and ## sections. Give each edit a unique ID followed by a spaced middle dot and its title. Use one table row per edit. Keep “Your response” as the last column. Escape literal pipes with a backslash. Notes can follow the table.</p><button id="copy">Copy template</button><button id="share">Share template</button><button id="sample">Download template.md</button><pre>'+esc(template)+'</pre>');
+ modal('Checklist format','<p>Start with a # title and ## sections. Give each edit a unique ID followed by a spaced middle dot and its title. Use one table row per edit. Keep “Your response” as the last column. Escape literal pipes with a backslash. Add notes, evidence tables or equations after a blank line. Use $x$ for inline math or $$x^2$$ for display math. Use a fourth-level heading for an exhibit.</p><button id="copy">Copy template</button><button id="share">Share template</button><button id="sample">Download template.md</button><pre>'+esc(template)+'</pre>');
  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(template);$('copy').textContent='Copied'}catch{$('copy').textContent='Select the example below to copy'}};
  $('sample').onclick=()=>download(template,'template.md');
  $('share').onclick=async()=>{try{if(navigator.share)await navigator.share({title:'MD Review template',text:template});else $('copy').click()}catch{}};
@@ -203,11 +249,41 @@ function library(){
  return [{id:key,...snapshot()},...keys.map(id=>({id,...JSON.parse(localStorage.getItem(id))}))
   .sort((a,b)=>(b.updated||0)-(a.updated||0))];
 }
+function carryOver(entries){
+ const candidates=[];
+ for(const saved of entries.slice(1)){
+  if(saved.title!==doc.title)continue;
+  const prior=parse(saved.raw).items;
+  const byId=new Map(prior.map(i=>[i.id,i]));
+  const pairs=[];
+  for(const item of doc.items){
+   const old=byId.get(item.id);
+   if(!old||item.status||item.note||!(old.status||old.note))continue;
+   if(item.name===old.name&&item.data[0]===old.data[0]&&item.data[1]===old.data[1]&&
+      item.labels.join('|')===old.labels.join('|'))pairs.push([item,old]);
+  }
+  if(pairs.length)candidates.push({saved,pairs,resume:prior[saved.index]?.id});
+ }
+ return candidates;
+}
+function offerCopy(candidates){
+ modal('Copy earlier responses',`<p>Choose a saved review to copy into <strong>${esc(doc.name)}</strong>. Only blank items with matching IDs, titles, labels and wording will be filled. Check any updated evidence before relying on earlier decisions. Both files remain available.</p>`+
+ candidates.map(({saved,pairs},j)=>`<button data-from="${j}">Copy ${pairs.length} from ${esc(saved.name)}<br><small>${saved.updated?new Date(saved.updated).toLocaleString():esc(saved.title)}</small></button>`).join(''));
+ $('panel').querySelectorAll('[data-from]').forEach(b=>b.onclick=()=>{
+  const {pairs,resume}=candidates[b.dataset.from];
+  const fresh=doc.items.every(i=>!i.status&&!i.note);
+  for(const [item,old] of pairs){item.status=old.status;item.note=old.note}
+  const pos=doc.items.findIndex(i=>i.id===resume);
+  go(fresh&&pos>=0?pos:index);
+ });
+}
 function showLibrary(){
  const entries=library();
+ const candidates=carryOver(entries);
  modal('Saved checklists',`
  <div class="row"><button id="backup">Back up all (${entries.length})</button><button id="import">Restore backup</button></div>
  <p><small>Backups include all checklist text and responses. Keep the JSON file somewhere private.</small></p>
+ ${candidates.length?'<button id="carry">Copy earlier responses…</button>':''}
  <button id="addFile">＋ Open another .md file</button>`+
  entries.map((s,j)=>{
   const items=parse(s.raw).items;
@@ -218,6 +294,7 @@ function showLibrary(){
  $('panel').querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>{
   restore(entries[b.dataset.key].id);window.scrollTo(0,0);
  });
+ if(candidates.length)$('carry').onclick=()=>offerCopy(candidates);
  $('addFile').onclick=()=>$('file').click();
  $('backup').onclick=()=>{
   const data={format:'mdreview-library',version:1,created:new Date().toISOString(),active:0,

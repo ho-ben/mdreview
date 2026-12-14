@@ -83,3 +83,24 @@ footer button{padding:6px 9px;font-size:15px}
 dialog{padding:12px}
 }
 @media(max-height:480px){footer{position:static}}
+.meta p:first-child:not(:last-child){margin:0 0 4px;color:var(--green);font-size:15px}
+.note h4{font-size:16px;color:var(--ink);margin:22px 0 8px}
+.note p{line-height:1.55}
+.table-scroll,.formula.block,pre{display:block;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.table-scroll{margin:12px 0;border-block:2px solid var(--ink);color:var(--ink)}
+table{border-collapse:collapse;width:100%;font:15px/1.4 Georgia,serif;font-variant-numeric:tabular-nums;overflow-wrap:normal}
+td,th{padding:8px 10px;vertical-align:top}
+thead{border-bottom:1px solid var(--ink)}
+th{font:600 13px/1.35 system-ui}
+td[align=right],th[align=right]{white-space:nowrap}
+tbody tr+tr{border-top:1px solid var(--line)}
+tbody tr:nth-child(even){background:#fffaf3}
+.formula{color:var(--ink)}
+.formula:not(.block){display:inline-block;max-width:100%;overflow-x:auto;vertical-align:middle}
+.formula .katex{font-size:1.1em;overflow-wrap:normal}
+.formula .katex-display{width:max-content;min-width:100%;margin:.55em 0}
+.tex-fallback{font-family:monospace}
+blockquote{margin:1em 0;padding-left:1em;border-left:3px solid #91bca6}
+@media(max-width:480px){td,th{padding:7px 5px}table{font-size:14px}}
+header img{border-radius:27%;margin-right:0}
+@media(max-width:380px){header img{width:36px}header b{font-size:16px}}
