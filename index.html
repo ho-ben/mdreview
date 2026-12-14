@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#f6f3ec">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>MD Review</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script defer src="vendor/marked.js"></script>
+<script defer src="vendor/purify.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="row">
+<img src="icon.svg" alt="" width="56"><b>MD Review</b>
+<button id="open">Open<span> .md</span></button>
+<button id="save" aria-label="Download reviewed Markdown">↓ <span>Download</span><small>MD</small></button>
+<button id="more" aria-label="More options">•••</button>
+<input hidden type="file" id="file" accept=".md,.markdown,.txt,text/markdown,text/plain">
+</div></header>
+<div id="layout">
+<aside id="rail"></aside>
+<main>
+<button id="browse"></button>
+<div id="article"></div>
+<label for="comment">Comment</label><span id="saved" role="status"></span>
+<textarea id="comment" rows="3" placeholder="Suggest a change or leave a note…"></textarea>
+<footer><div class="row">
+<button id="prev" aria-label="Previous edit">←</button>
+<button id="accept">✓ Accept</button>
+<button id="reject">✕ Reject</button>
+<button id="next" aria-label="Next edit">→</button>
+</div></footer>
+</main>
+</div>
+<dialog><div class="row"><b id="caption"></b><button id="close" aria-label="Close">✕</button></div><div id="panel"></div></dialog>
+</body>
+</html>

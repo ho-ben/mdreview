@@ -1,0 +1,27 @@
+# MD Review
+
+[Open the app](https://ho-ben.github.io/mdreview/). In Android Chrome choose Add to Home screen → Install. Open a Markdown checklist from Files. Wait for the first online load before working offline.
+
+A and R toggle decisions. Use left and right arrows to navigate, C to comment, Escape to leave the editor, / to find an edit, and Ctrl or Command + S to download. Filter by decision or comments. The menu includes document notes, saved checklists and a shareable template.
+
+## Markdown format
+
+Use a unique ID, space, middle dot and space before each item title. Follow the heading with optional context, one three-column table with one data row, and optional notes. Escape literal pipes with a backslash.
+
+```md
+# Review
+## Introduction
+### 01a · Opening
+
+| Current wording | Proposed wording | Your response |
+| --- | --- | --- |
+| We studied this. | We studied **reading**. |  |
+```
+
+The response cell stores Accepted, Rejected or Pending with an optional comment following a spaced HTML line break. Exported files can be opened again. Text formatting is supported. External links display as text and images are omitted.
+
+## Storage
+
+No backend. Imports create independent copies in this browser's local storage, shared by sites on the same origin. Use one tab at a time. Download backups before switching devices or clearing browser data. No file is uploaded by this app.
+
+Serve the folder on localhost or HTTPS. Bump the service worker cache version after changing assets. Bundled libraries are Marked and DOMPurify, with licenses in vendor.

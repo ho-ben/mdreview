@@ -1,0 +1,216 @@
+"use strict";
+const $=id=>document.getElementById(id), dialog=document.querySelector('dialog');
+const template=`# Example review
+
+Replace these examples with your own edits. Use a unique ID for each item.
+
+## Introduction
+
+### 01a · Opening sentence
+
+**Replace** · Paragraph 1
+
+| Current wording | Proposed wording | Your response |
+| --- | --- | --- |
+| We conducted an investigation of how readers make decisions. | We **studied** how readers make decisions. |  |
+
+Try accepting or rejecting this edit. Tap the same choice again to clear it.
+
+### 01b · Add context
+
+**Insert after** · Paragraph 1
+
+| Insert after this text | Proposed wording | Your response |
+| --- | --- | --- |
+| We studied how readers make decisions. | Each reader compared two versions of a passage. |  |
+
+## Discussion
+
+### 02a · Remove repetition
+
+**Delete** · Last paragraph
+
+| Delete this text | Proposed deletion | Your response |
+| --- | --- | --- |
+| ~~Further research is needed.~~ | Delete this sentence. |  |
+`;
+function esc(s){return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')}
+function md(s){
+ return DOMPurify.sanitize(marked.parse(s),{ALLOWED_TAGS:['p','strong','em','del','b','i','br','sub','sup','ul','ol','li','pre','code','h1','h2','h3','h4','blockquote','hr','table','thead','tbody','th','tr','td'],ALLOWED_ATTR:[]});
+}
+function cells(s){return s.trim().slice(1,-1).split(/(?<!\\)\|/).map(x=>x.trim())}
+function encode(i){
+ if(!i.status&&!i.note)return '';
+ return (i.status||'Pending')+(i.note?' <br> '+esc(i.note).replaceAll('|','&#124;').replaceAll('\n','<br>').replace(/^ +| +$/g,m=>'&#32;'.repeat(m.length)):'');
+}
+function decode(s){
+ let m=s.match(/^(Accepted|Rejected|Pending)(?: <br> (.*))?$/);
+ return m?{status:m[1]==='Pending'?'':m[1],note:(m[2]||'').replaceAll('<br>','\n').replaceAll('&#32;',' ').replaceAll('&#124;','|').replaceAll('&quot;','"').replaceAll('&gt;','>').replaceAll('&lt;','<').replaceAll('&amp;','&')}:{status:'',note:s};
+}
+function parse(raw){
+ const lines=raw.split(/\r?\n/),items=[],info=[],ids=new Set();
+ let section='';
+ for(let a=0;a<lines.length;){
+  let line=lines[a],h=line.match(/^### (\S+) · (.+)/);
+  if(line.startsWith('## '))section=line.slice(3);
+  if(!h){info.push(line);a++;continue}
+  let b=a+1;
+  while(b<lines.length&&!/^#{1,3} /.test(lines[b]))b++;
+  const t=lines.findIndex((x,k)=>k>a&&k<b&&/^\|.*\|\s*Your response\s*\|\s*$/i.test(x));
+  if(t<0){info.push(line);a++;continue}
+  let labels=cells(lines[t]), row=t+2, data=cells(lines[row]||'');
+  if(ids.has(h[1])||labels.length!==3||data.length!==3||!/^\|.*-.*\|/.test(lines[t+1])||!/^\|.*\|\s*$/.test(lines[row])||lines[row+1]?.startsWith('|'))throw Error('Check the ID and table for '+h[1]);
+  ids.add(h[1]);
+  items.push({id:h[1],name:h[2],section,labels,data,row,meta:lines.slice(a+1,t).join('\n'),extra:lines.slice(row+1,b).join('\n'),...decode(data[2])});
+  a=b;
+ }
+ if(!items.length||items.length!==lines.filter(l=>/^\|.*\|\s*Your response\s*\|\s*$/i.test(l)).length)throw Error('Use the checklist template with one three-column table per numbered edit.');
+ return {title:lines.find(x=>x.startsWith('# '))?.slice(2)||'Untitled',items,lines,info:info.join('\n').replace(/^## .*\n(?=\s*## |\s*$)/gm,''),eol:raw.includes('\r\n')?'\r\n':'\n'};
+}
+let doc,key,index,filter='',query='',install;
+const prefix='mdreview:v1:',current=()=>doc.items[index];
+function output(){
+ const lines=doc.lines.slice();
+ for(const i of doc.items){
+  if(i.status||i.note||i.data[2]){
+   let l=lines[i.row];
+   lines[i.row]=l.slice(0,l.lastIndexOf('|',l.lastIndexOf('|')-1)+1)+' '+encode(i)+' |';
+  }
+ }
+ return lines.join(doc.eol);
+}
+function persist(){
+ try{
+  localStorage.setItem(key,JSON.stringify({raw:output(),index,name:doc.name,title:doc.title}));
+  localStorage.setItem('mdreview:last',key);
+  $('saved').textContent='Saved locally';
+ }catch{$('saved').textContent='Save failed · Download MD'}
+}
+function load(raw,name,k=prefix+crypto.randomUUID(),pos=0){
+ const next=parse(raw);
+ doc=next;doc.name=name;key=k;index=pos;filter=query='';
+ dialog.close();render();
+}
+function restore(k){
+ const s=JSON.parse(localStorage.getItem(k));
+ load(s.raw,s.name,k,s.index);
+}
+function progress(){
+ const n=doc.items.filter(i=>i.status).length;
+ return n+' of '+doc.items.length+' reviewed<progress max="'+doc.items.length+'" value="'+n+'"></progress>';
+}
+function matches(i){
+ return (!filter||(filter==='Notes'?i.note:(i.status||'Pending')===filter))&&[i.id,i.section,i.name,...i.data.slice(0,2),i.note].join(' ').toLowerCase().includes(query.toLowerCase());
+}
+function list(scroll=false){
+ if(!$('list'))return;
+ let section=null,html='';
+ doc.items.forEach((i,j)=>{
+  if(!matches(i))return;
+  if(section!==i.section){section=i.section;html+='<h4>'+esc(section)+'</h4>'}
+  html+='<button data-pos="'+j+'" aria-current="'+(j===index)+'"><span>'+esc(i.id)+'</span>'+esc(i.name)+'<i class="'+(i.status==='Accepted'?'yes':'no')+'">'+(i.note?'✎ ':'')+(i.status==='Accepted'?'✓':i.status?'✕':'')+'</i></button>';
+ });
+ $('list').innerHTML=html||'No matching edits';
+ if(scroll){
+  const el=$('list').querySelector('[aria-current=true]');
+  if(el)$('list').scrollTop=el.offsetTop-$('list').offsetTop-80;
+ }
+}
+function sidebar(){
+ $('rail').innerHTML='';
+ const target=compact.matches?$('panel'):$('rail');
+ if(compact.matches)modal('Edits','');
+ target.innerHTML='<h2>'+esc(doc.title)+'</h2><div id="meter">'+progress()+'</div><div class="row"><input id="search" placeholder="Find an edit" aria-label="Search"><select id="filter" aria-label="Filter"><option value="">All edits</option><option>Pending</option><option>Accepted</option><option>Rejected</option><option value="Notes">Commented</option></select></div><div id="list"></div>';
+ $('search').value=query;$('filter').value=filter;
+ $('search').oninput=e=>{query=e.target.value;list();arrows()};
+ $('filter').onchange=e=>{filter=e.target.value;list();arrows()};
+ $('list').onclick=e=>{const b=e.target.closest('button');if(b)go(+b.dataset.pos)};
+ list(true);
+}
+function neighbor(dir){
+ for(let j=index+dir;doc.items[j];j+=dir)if(matches(doc.items[j]))return j;
+ return -1;
+}
+function arrows(){
+ $('next').disabled=neighbor(1)<0;$('prev').disabled=neighbor(-1)<0;
+ $('browse').innerHTML='☰ &nbsp; '+(filter||'All edits')+(query?' · Search':'')+' &nbsp; · &nbsp; '+progress();
+}
+function render(){
+ const i=current();
+ $('article').innerHTML='<div class="row"><div class="eyebrow">'+esc(i.section)+' &nbsp; / &nbsp; '+esc(i.id)+'</div><div class="tag" id="status"></div></div><h1>'+esc(i.name)+'</h1><div class="meta">'+md(i.meta)+'</div><div class="compare">'+[0,1].map(n=>'<section><div class="eyebrow">'+esc(i.labels[n])+'</div>'+md(i.data[n])+'</section>').join('')+'</div><div class="note">'+md(i.extra)+'</div>';
+ $('comment').value=i.note;
+ if(!compact.matches)sidebar();
+ update();
+}
+function update(){
+ const i=current();
+ $('status').textContent=i.status||'Pending';
+ $('accept').setAttribute('aria-pressed',i.status==='Accepted');
+ $('reject').setAttribute('aria-pressed',i.status==='Rejected');
+ if($('meter'))$('meter').innerHTML=progress();
+ list(true);arrows();persist();
+}
+function go(n){if(n<0)return;if(document.activeElement===$('comment'))$('comment').blur();dialog.close();index=n;render();window.scrollTo(0,0)}
+function decide(s){const i=current();i.status=i.status===s?'':s;update()}
+function modal(title,html){
+ $('caption').textContent=title;$('panel').innerHTML=html;
+ if(!dialog.open)dialog.showModal();
+ $('panel').scrollTop=0;
+}
+function download(raw,name){
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([raw],{type:'text/markdown'}));
+ a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+const compact=matchMedia('(max-width:1020px)');
+compact.onchange=()=>{if($('panel').querySelector('#list')){dialog.close();$('panel').innerHTML=''}$('rail').innerHTML='';if(!compact.matches)sidebar()};
+$('browse').onclick=sidebar;
+$('close').onclick=()=>dialog.close();
+$('prev').onclick=()=>go(neighbor(-1));
+$('next').onclick=()=>go(neighbor(1));
+$('accept').onclick=()=>decide('Accepted');
+$('reject').onclick=()=>decide('Rejected');
+$('comment').oninput=e=>{current().note=e.target.value;persist();list();arrows()};
+$('save').onclick=()=>download(output(),doc.name.replace(/(-reviewed)?\.(md|txt|markdown)$/i,'')+'-reviewed.md');
+$('open').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';
+ if(!f)return;
+ try{load(await f.text(),f.name)}catch(err){modal('Could not open checklist',esc(err.message)+'<button id="showFormat">View format</button>');$('showFormat').onclick=formatHelp}
+};
+function formatHelp(){
+ modal('Checklist format','<p>Start with a # title and ## sections. Give each edit a unique ID followed by a spaced middle dot and its title. Use one table row per edit. Keep “Your response” as the last column. Escape literal pipes with a backslash. Notes can follow the table.</p><button id="copy">Copy template</button><button id="share">Share template</button><button id="sample">Download template.md</button><pre>'+esc(template)+'</pre>');
+ $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(template);$('copy').textContent='Copied'}catch{$('copy').textContent='Select the example below to copy'}};
+ $('sample').onclick=()=>download(template,'template.md');
+ $('share').onclick=async()=>{try{if(navigator.share)await navigator.share({title:'MD Review template',text:template});else $('copy').click()}catch{}};
+ if(!navigator.share)$('share').remove();
+}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();install=e});
+$('more').onclick=()=>{
+ modal('MD Review',`<button id="library">Saved checklists</button><button id="context">Document notes & references</button><button id="format">Format &amp; share template</button><button id="install">Install app</button>
+ <h2>Keyboard</h2><p>← → move between edits · A accept · R reject · C comment · Esc leave comment · / search · Ctrl or ⌘ S download</p>
+ <p>Repeat a decision to clear it. Opening a file creates a separate local copy. Download a backup before clearing browser data or switching devices. Linked files stay separate.</p>`);
+ $('format').onclick=formatHelp;
+ $('context').onclick=()=>modal('Document notes',md(doc.info));
+ $('install').onclick=async()=>{if(install){await install.prompt();install=null;dialog.close()}else modal('Install MD Review','In Chrome on Android, open the browser menu and choose Add to Home screen → Install. If already installed, open MD Review from your app drawer.')};
+ $('library').onclick=()=>{
+  const keys=Object.keys(localStorage).filter(k=>k.startsWith(prefix));
+  modal('Saved on this device',keys.map((k,j)=>{
+   const s=JSON.parse(localStorage.getItem(k));
+   return '<button data-key="'+j+'">'+(key===k?'✓ ':'')+esc(s.title)+'<br><small>'+esc(s.name)+' · edit '+(s.index+1)+'</small></button>';
+  }).join(''));
+  $('panel').querySelectorAll('button').forEach(b=>b.onclick=()=>restore(keys[b.dataset.key]));
+ };
+};
+document.addEventListener('keydown',e=>{
+ if(dialog.open||e.isComposing)return;
+ if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();$('save').click();return}
+ if(e.target===$('comment')){if(e.key==='Escape')e.target.blur();return}
+ if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.target.matches('input,select,textarea'))return;
+ const action={a:'accept',r:'reject',arrowleft:'prev',arrowright:'next'}[e.key.toLowerCase()];
+ if(action)$(action).click();
+ if(e.key==='c'){e.preventDefault();$('comment').focus()}
+ if(e.key==='/'){e.preventDefault();if(compact.matches)sidebar();$('search').focus()}
+});
+try{restore(localStorage.getItem('mdreview:last'))}catch{load(template,'example.md')}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js');
