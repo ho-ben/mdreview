@@ -1,4 +1,4 @@
-const cacheName='mdreview-1';
+const cacheName='mdreview-2';
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(['./','index.html','style.css','app.js','icon.svg','icon-192.png','icon-512.png','manifest.webmanifest','vendor/marked.js','vendor/purify.js'])).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const k of await caches.keys())if(k.startsWith('mdreview-')&&k!==cacheName)await caches.delete(k);

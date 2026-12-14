@@ -81,7 +81,7 @@ function output(){
 }
 function persist(){
  try{
-  localStorage.setItem(key,JSON.stringify({raw:output(),index,name:doc.name,title:doc.title}));
+  localStorage.setItem(key,JSON.stringify(snapshot()));
   localStorage.setItem('mdreview:last',key);
   $('saved').textContent='Saved locally';
  }catch{$('saved').textContent='Save failed · Download MD'}
@@ -159,7 +159,7 @@ function modal(title,html){
 }
 function download(raw,name){
  const a=document.createElement('a');
- a.href=URL.createObjectURL(new Blob([raw],{type:'text/markdown'}));
+ a.href=URL.createObjectURL(new Blob([raw],{type:name.endsWith('.json')?'application/json':'text/markdown'}));
  a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
 const compact=matchMedia('(max-width:1020px)');
@@ -187,20 +187,90 @@ function formatHelp(){
 }
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();install=e});
 $('more').onclick=()=>{
- modal('MD Review',`<button id="library">Saved checklists</button><button id="context">Document notes & references</button><button id="format">Format &amp; share template</button><button id="install">Install app</button>
+ modal('MD Review',`<button id="library">Saved checklists &amp; backups</button><button id="context">Document notes & references</button><button id="format">Format &amp; share template</button><button id="install">Install app</button>
  <h2>Keyboard</h2><p>← → move between edits · A accept · R reject · C comment · Esc leave comment · / search · Ctrl or ⌘ S download</p>
  <p>Repeat a decision to clear it. Opening a file creates a separate local copy. Download a backup before clearing browser data or switching devices. Linked files stay separate.</p>`);
  $('format').onclick=formatHelp;
  $('context').onclick=()=>modal('Document notes',md(doc.info));
  $('install').onclick=async()=>{if(install){await install.prompt();install=null;dialog.close()}else modal('Install MD Review','In Chrome on Android, open the browser menu and choose Add to Home screen → Install. If already installed, open MD Review from your app drawer.')};
- $('library').onclick=()=>{
-  const keys=Object.keys(localStorage).filter(k=>k.startsWith(prefix));
-  modal('Saved on this device',keys.map((k,j)=>{
-   const s=JSON.parse(localStorage.getItem(k));
-   return '<button data-key="'+j+'">'+(key===k?'✓ ':'')+esc(s.title)+'<br><small>'+esc(s.name)+' · edit '+(s.index+1)+'</small></button>';
-  }).join(''));
-  $('panel').querySelectorAll('button').forEach(b=>b.onclick=()=>restore(keys[b.dataset.key]));
+ $('library').onclick=showLibrary;
+};
+function snapshot(){
+ return {raw:output(),index,name:doc.name,title:doc.title,updated:Date.now()};
+}
+function library(){
+ const keys=Object.keys(localStorage).filter(k=>k.startsWith(prefix)&&k!==key);
+ return [{id:key,...snapshot()},...keys.map(id=>({id,...JSON.parse(localStorage.getItem(id))}))
+  .sort((a,b)=>(b.updated||0)-(a.updated||0))];
+}
+function showLibrary(){
+ const entries=library();
+ modal('Saved checklists',`
+ <div class="row"><button id="backup">Back up all (${entries.length})</button><button id="import">Restore backup</button></div>
+ <p><small>Backups include all checklist text and responses. Keep the JSON file somewhere private.</small></p>
+ <button id="addFile">＋ Open another .md file</button>`+
+ entries.map((s,j)=>{
+  const items=parse(s.raw).items;
+  return '<button data-key="'+j+'">'+(j===0?'✓ Current · ':'')+esc(s.title)+
+   '<br><small>'+esc(s.name)+' · '+items.filter(i=>i.status).length+' of '+items.length+' reviewed'+
+   '<br>Edit '+esc(items[s.index].id)+(s.updated?' · '+new Date(s.updated).toLocaleString():'')+'</small></button>';
+ }).join(''));
+ $('panel').querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>{
+  restore(entries[b.dataset.key].id);window.scrollTo(0,0);
+ });
+ $('addFile').onclick=()=>$('file').click();
+ $('backup').onclick=()=>{
+  const data={format:'mdreview-library',version:1,created:new Date().toISOString(),active:0,
+   checklists:entries.map(({raw,name,index,updated})=>({raw,name,index,updated}))};
+  download(JSON.stringify(data,null,2),'mdreview-'+data.created.slice(0,19).replaceAll(':','-')+'.json');
  };
+ $('import').onclick=()=>$('backupFile').click();
+}
+function validateRecord(s){
+ if(typeof s?.name!=='string'||typeof s.raw!=='string'||!Number.isInteger(s.index))throw Error();
+ const parsed=parse(s.raw);
+ if(!parsed.items[s.index])throw Error();
+ return {raw:s.raw,name:s.name,title:parsed.title,index:s.index,
+  updated:Number.isSafeInteger(s.updated)?s.updated:Date.now()};
+}
+$('backupFile').onchange=async e=>{
+ const file=e.target.files[0];e.target.value='';
+ if(!file)return;
+ try{
+  const data=JSON.parse(await file.text());
+  if(data.format!=='mdreview-library'||data.version!==1||!Array.isArray(data.checklists)||
+     !Number.isInteger(data.active)||!data.checklists[data.active])throw Error();
+  const records=data.checklists.map(validateRecord);
+  const existing=library();
+  const additions=new Map();
+  const ids=records.map(s=>{
+   const n=existing.findIndex(t=>s.name===t.name&&s.raw===t.raw&&s.index===t.index);
+   if(n!==-1)return existing.splice(n,1)[0].id;
+   const id=prefix+crypto.randomUUID();
+   additions.set(id,s);
+   return id;
+  });
+  modal('Restore backup?',`<p>${records.length} checklists in this backup. ${additions.size} will be added. Matching copies will be reused. Your existing reviews will stay intact.</p>
+   <p>Resume <strong>${esc(records[data.active].name)}</strong> at edit ${records[data.active].index+1}.</p>
+   <button id="confirmRestore">Restore and resume</button><button id="cancelRestore">Cancel</button>`);
+  $('cancelRestore').onclick=showLibrary;
+  $('confirmRestore').onclick=()=>{
+   const written=[];
+   try{
+    for(const [id,s] of additions){
+     localStorage.setItem(id,JSON.stringify(s));written.push(id);
+    }
+    localStorage.setItem('mdreview:last',ids[data.active]);
+   }catch{
+    written.forEach(id=>localStorage.removeItem(id));
+    modal('Restore failed','Check the available browser storage. No copies were added.');
+    return;
+   }
+   restore(ids[data.active]);window.scrollTo(0,0);
+  };
+ }catch{
+  modal('Could not restore','Choose a valid MD Review JSON backup. Your saved checklists are unchanged.');
+ }
 };
 document.addEventListener('keydown',e=>{
  if(dialog.open||e.isComposing)return;

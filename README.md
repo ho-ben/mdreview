@@ -25,3 +25,9 @@ The response cell stores Accepted, Rejected or Pending with an optional comment 
 No backend. Imports create independent copies in this browser's local storage, shared by sites on the same origin. Use one tab at a time. Download backups before switching devices or clearing browser data. No file is uploaded by this app.
 
 Serve the folder on localhost or HTTPS. Bump the service worker cache version after changing assets. Bundled libraries are Marked and DOMPurify, with licenses in vendor.
+
+## Multiple checklists and backups
+
+Choose **••• → Saved checklists & backups** to switch files, see progress or open another Markdown file. Each import is independent, even when filenames match.
+
+**Back up all** downloads one unencrypted JSON file containing all checklist text, decisions, comments, positions and the active checklist. Store it privately. To transfer reviews, choose **Restore backup** on the destination device, select the JSON file and confirm. Exact matches are reused. Different versions are added as separate copies. This is a manual snapshot. Download a fresh copy after further edits. The main download button still exports just the current review as Markdown.
