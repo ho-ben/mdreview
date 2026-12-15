@@ -104,3 +104,5 @@ blockquote{margin:1em 0;padding-left:1em;border-left:3px solid #91bca6}
 @media(max-width:480px){td,th{padding:7px 5px}table{font-size:14px}}
 header img{border-radius:27%;margin-right:0}
 @media(max-width:380px){header img{width:36px}header b{font-size:16px}}
+
+#article img,#panel img{display:block;max-width:100%;height:auto;margin:12px auto}

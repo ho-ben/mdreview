@@ -6,19 +6,7 @@ A and R toggle decisions. Use left and right arrows to navigate, C to comment, E
 
 ## Markdown format
 
-Use a unique ID, space, middle dot and space before each item title. Follow the heading with optional context, one three-column table with one data row, and optional notes. Escape literal pipes with a backslash.
-
-```md
-# Review
-## Introduction
-### 01a · Opening
-
-| Current wording | Proposed wording | Your response |
-| --- | --- | --- |
-| We studied this. | We studied **reading**. |  |
-```
-
-The response cell stores Accepted, Rejected or Pending with an optional comment following a spaced HTML line break. Exported files can be opened again. Text formatting is supported. HTTP and HTTPS links open separately. Local references display as text and images are omitted.
+Start with [template.md](template.md) and [FORMAT.md](FORMAT.md). Use one GFM task per review item with explicit wording, decision and comments fields. The app detects either task blocks or legacy response tables. Normal download keeps the original format. The format menu can also export a task list copy. The final NOTES item accepts general feedback without a vote.
 
 ## Storage
 
@@ -34,22 +22,6 @@ Choose **••• → Saved checklists & backups** to switch files, see progres
 
 ## Scientific reviews
 
-Describe the source section, subsection and line above the comparison. These are searchable. After the comparison leave a blank line and add Markdown evidence tables, notes, or a fourth-level heading. Wide equations and tables scroll independently. Use superscript and subscript tags or TeX math such as `$x_i$`, `$$\\Delta=2$$`, `\\(x\\)` and `\\[x\\]`. KaTeX and its fonts are bundled for offline viewing. Unsupported expressions fall back to the original text. Full LaTeX document compilation and bibliography resolution are outside this viewer.
+Describe the source section, subsection and line above the comparison. These are searchable. After the comparison leave a blank line and add Markdown evidence tables, notes, or a fourth-level heading. Wide equations and tables scroll independently. Use superscript and subscript tags or TeX math such as `$x_i$`, `$$\Delta=2$$`, `\(x\)` and `\[x\]`. KaTeX and its fonts are bundled for offline viewing. Unsupported expressions fall back to the original text. Full LaTeX document compilation and bibliography resolution are outside this viewer.
 
 When reopening an updated file with the same document title, go to **Saved checklists & backups → Copy earlier responses**. This option appears when a saved review has answers that can fill untouched items with identical IDs, titles, labels and comparison text. Notes and source locations can differ. Review the new context before keeping a previous decision.
-
-## Other comments
-
-End each checklist with the optional **Other comments** item shown in the downloadable template. Keep the ID `NOTES` and second column label `Comment only`. The app saves and exports this entry without a vote and excludes it from progress totals.
-
-```md
-## General feedback
-
-### NOTES · Other comments
-
-Leave any remaining questions, concerns or suggestions here. This item is optional.
-
-| Scope | Comment only | Your response |
-| --- | --- | --- |
-| Whole checklist | No decision needed. |  |
-```

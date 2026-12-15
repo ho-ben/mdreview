@@ -1,47 +1,87 @@
 "use strict";
 const $=id=>document.getElementById(id), dialog=document.querySelector('dialog');
-const template=`# Example review
+const template=String.raw`# Example review
 
-Replace these examples with your own edits. Use a unique ID for each item.
+Use one decision per item. Keep each ID stable across revisions.
 
 ## Introduction
 
 ### 01a · Opening sentence
 
-**Replace** · Paragraph 1
+- [ ] Review proposed change
 
-| Current wording | Proposed wording | Your response |
-| --- | --- | --- |
-| We conducted an investigation of how readers make decisions. | We **studied** how readers make decisions. |  |
+**Location:** Introduction, paragraph 1, lines 12–13
 
-Try accepting or rejecting this edit. Tap the same choice again to clear it.
+**Current wording**
+
+We conducted an investigation of how readers make decisions.
+
+**Proposed wording**
+
+We **studied** how readers make decisions.
+
+**Rationale**
+
+A shorter verb gets to the research question faster.
+
+**Decision:** Pending
+
+**Comments:**
+
+---
 
 ### 01b · Add context
 
-**Insert after** · Paragraph 1
+- [ ] Review proposed change
 
-| Insert after this text | Proposed wording | Your response |
-| --- | --- | --- |
-| We studied how readers make decisions. | Each reader compared two versions of a passage. |  |
+**Location:** Methods, paragraph 1
 
-#### Example evidence
+**Current wording** · Insert after this sentence
+
+Each reader compared two versions of a passage.
+
+**Proposed wording**
+
+We randomly assigned which version appeared first.
+
+**Rationale**
+
+This clarifies the design. The following numbers illustrate how to include evidence.
 
 | Group | Mean | $N$ |
 | --- | ---: | ---: |
 | A | 8 | 20 |
 | B | 6 | 20 |
 
-$$\\Delta = \\bar{x}_A - \\bar{x}_B = 2$$
+$$\Delta = \bar{x}_A - \bar{x}_B = 2$$
+
+**Decision:** Pending
+
+**Comments:**
+
+---
 
 ## Discussion
 
 ### 02a · Remove repetition
 
-**Delete** · Last paragraph
+- [ ] Review proposed change
 
-| Delete this text | Proposed deletion | Your response |
-| --- | --- | --- |
-| ~~Further research is needed.~~ | Delete this sentence. |  |
+**Location:** Discussion, final paragraph
+
+**Current wording** · Delete this text
+
+~~Further research is needed.~~
+
+**Proposed wording** · Proposed deletion
+
+Delete without replacement.
+
+**Decision:** Pending
+
+**Comments:**
+
+---
 
 ## General feedback
 
@@ -49,14 +89,16 @@ $$\\Delta = \\bar{x}_A - \\bar{x}_B = 2$$
 
 Leave any remaining questions, concerns or suggestions here. This item is optional.
 
-| Scope | Comment only | Your response |
-| --- | --- | --- |
-| Whole checklist | No decision needed. |  |
+**Comments:**
+
+---
 `;
-function esc(s){return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')}
 // Tokenize TeX before Markdown interprets subscripts, escapes or emphasis.
 // Only KaTeX-generated markup is inserted after sanitizing the imported file.
-const equations=[];
+const equations=[],figures=[];
+marked.use({renderer:{image({href,text}){
+ return '<span data-figure="'+(figures.push({href,text})-1)+'"></span>';
+}}});
 marked.use({extensions:[{
  name:'equation',level:'inline',
  start(src){return src.search(/\$|\\[[(]/)},
@@ -67,11 +109,11 @@ marked.use({extensions:[{
  renderer(token){return '<span data-eq="'+(equations.push(token)-1)+'"></span>'}
 }]});
 function md(s){
- equations.length=0;
+ equations.length=figures.length=0;
  const box=document.createElement('div');
  box.innerHTML=DOMPurify.sanitize(marked.parse(s),{
   ALLOWED_TAGS:['p','strong','em','del','b','i','br','sub','sup','ul','ol','li','pre','code','h1','h2','h3','h4','blockquote','hr','table','thead','tbody','th','tr','td','span','a','caption','tfoot','mark'],
-  ALLOWED_ATTR:['data-eq','align','href','colspan','rowspan'],ALLOW_DATA_ATTR:false
+  ALLOWED_ATTR:['data-eq','data-figure','align','href','colspan','rowspan'],ALLOW_DATA_ATTR:false
  });
  for(const el of box.querySelectorAll('span[data-eq]')){
   const eq=equations[Number(el.dataset.eq)];
@@ -80,6 +122,17 @@ function md(s){
    katex.render(eq.tex,el,{displayMode:eq.display,trust:false,maxExpand:500,maxSize:20});
    el.className=eq.display?'formula block':'formula';
   }catch{el.textContent=eq.raw;el.className='tex-fallback'}
+ }
+ for(const el of box.querySelectorAll('span[data-figure]')){
+  const f=figures[Number(el.dataset.figure)];
+  if(!f)continue;
+  const label=f.text||'Figure';
+  if(/^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(f.href)){
+   const img=document.createElement('img');img.alt=label;img.src=f.href;
+   el.replaceWith(img);
+  }else if(/^https?:\/\//i.test(f.href)){
+   const a=document.createElement('a');a.href=f.href;a.textContent='View figure · '+label;el.replaceWith(a);
+  }else el.textContent=label+' (separate image file)';
  }
  for(const a of box.querySelectorAll('a')){
   if(/^https?:\/\//i.test(a.getAttribute('href')||'')){
@@ -94,49 +147,9 @@ function md(s){
  }
  return box.innerHTML;
 }
-function cells(s){return s.trim().slice(1,-1).split(/(?<!\\)\|/).map(x=>x.trim())}
-function encode(i){
- if(!i.status&&!i.note)return '';
- return (i.commentOnly?'Comment':i.status||'Pending')+(i.note?' <br> '+esc(i.note).replaceAll('|','&#124;').replaceAll('\n','<br>').replace(/^ +| +$/g,m=>'&#32;'.repeat(m.length)):'');
-}
-function decode(s,commentOnly){
- if(commentOnly&&s.startsWith('Comment <br> '))s='Pending'+s.slice(7);
- let m=s.match(/^(Accepted|Rejected|Pending)(?: <br> (.*))?$/);
- return m?{status:m[1]==='Pending'?'':m[1],note:(m[2]||'').replaceAll('<br>','\n').replaceAll('&#32;',' ').replaceAll('&#124;','|').replaceAll('&quot;','"').replaceAll('&gt;','>').replaceAll('&lt;','<').replaceAll('&amp;','&')}:{status:'',note:s};
-}
-function parse(raw){
- const lines=raw.split(/\r?\n/),items=[],info=[],ids=new Set();
- let section='';
- for(let a=0;a<lines.length;){
-  let line=lines[a],h=line.match(/^### (\S+) · (.+)/);
-  if(line.startsWith('## '))section=line.slice(3);
-  if(!h){info.push(line);a++;continue}
-  let b=a+1;
-  while(b<lines.length&&!/^#{1,3} /.test(lines[b]))b++;
-  const t=lines.findIndex((x,k)=>k>a&&k<b&&/^\|.*\|\s*Your response\s*\|\s*$/i.test(x));
-  if(t<0){info.push(line);a++;continue}
-  let labels=cells(lines[t]), row=t+2, data=cells(lines[row]||'');
-  if(ids.has(h[1])||labels.length!==3||data.length!==3||!/^\|.*-.*\|/.test(lines[t+1])||!/^\|.*\|\s*$/.test(lines[row])||lines[row+1]?.startsWith('|'))throw Error('Check the ID and table for '+h[1]);
-  ids.add(h[1]);
-  const commentOnly=h[1]==='NOTES'&&labels[1]==='Comment only';
-  items.push({commentOnly,id:h[1],name:h[2],section,labels,data,row,meta:lines.slice(a+1,t).join('\n'),extra:lines.slice(row+1,b).join('\n'),...decode(data[2],commentOnly)});
-  a=b;
- }
- if(!items.length||items.length!==lines.filter(l=>/^\|.*\|\s*Your response\s*\|\s*$/i.test(l)).length)throw Error('Use the checklist template with one three-column table per numbered edit.');
- return {title:lines.find(x=>x.startsWith('# '))?.slice(2)||'Untitled',items,lines,info:info.join('\n').replace(/^## .*\n(?=\s*## |\s*$)/gm,''),eol:raw.includes('\r\n')?'\r\n':'\n'};
-}
 let doc,key,index,filter='',query='',install;
 const prefix='mdreview:v1:',current=()=>doc.items[index];
-function output(){
- const lines=doc.lines.slice();
- for(const i of doc.items){
-  if(i.status||i.note||i.data[2]){
-   let l=lines[i.row];
-   lines[i.row]=l.slice(0,l.lastIndexOf('|',l.lastIndexOf('|')-1)+1)+' '+encode(i)+' |';
-  }
- }
- return lines.join(doc.eol);
-}
+function output(){return serialize(doc)}
 function persist(){
  try{
   localStorage.setItem(key,JSON.stringify(snapshot()));
@@ -197,6 +210,10 @@ function arrows(){
 function render(){
  const i=current();
  $('article').innerHTML='<div class="row"><div class="eyebrow">'+esc(i.section)+' &nbsp; / &nbsp; '+esc(i.id)+'</div><div class="tag" id="status"></div></div><h1>'+esc(i.name)+'</h1><div class="meta">'+md(i.meta)+'</div><div class="compare">'+[0,1].map(n=>'<section><div class="eyebrow">'+esc(i.labels[n])+'</div>'+md(i.data[n])+'</section>').join('')+'</div><div class="note">'+md(i.extra)+'</div>';
+ if(i.prompt){
+  const prompt=document.createElement('p');prompt.textContent=i.prompt;
+  $('article').querySelector('.meta').prepend(prompt);
+ }
  if(i.commentOnly)$('article').querySelector('.compare').remove();
  $('accept').hidden=$('reject').hidden=i.commentOnly;
  $('comment').rows=i.commentOnly?8:3;
@@ -242,7 +259,20 @@ $('file').onchange=async e=>{
  try{load(await f.text(),f.name)}catch(err){modal('Could not open checklist',esc(err.message)+'<button id="showFormat">View format</button>');$('showFormat').onclick=formatHelp}
 };
 function formatHelp(){
- modal('Checklist format','<p>Start with a # title and ## sections. Give each edit a unique ID followed by a spaced middle dot and its title. Use one table row per edit. Keep “Your response” as the last column. Escape literal pipes with a backslash. Add notes, evidence tables or equations after a blank line. Use $x$ for inline math or $$x^2$$ for display math. Use a fourth-level heading for an exhibit. Keep the final NOTES item for optional comments.</p><button id="copy">Copy template</button><button id="share">Share template</button><button id="sample">Download template.md</button><pre>'+esc(template)+'</pre>');
+ modal('Checklist format',`<p>Use the task list template for new reviews. Existing response tables still open and save in their original format.</p>
+ <button id="convert">Export current review as task list</button>
+ <button id="guide">Download FORMAT.md</button>
+ <button id="copy">Copy template</button><button id="share">Share template</button><button id="sample">Download template.md</button>
+ <p>A check means reviewed. The Decision field records Accepted or Rejected. Keep NOTES at the end for other comments.</p>
+ <pre>${esc(template)}</pre>`);
+ $('convert').onclick=()=>download(serialize(doc,true),doc.name.replace(/\.(md|txt|markdown)$/i,'')+'-tasks.md');
+ $('guide').onclick=async()=>{
+  try{
+   const response=await fetch('./FORMAT.md');
+   if(!response.ok)throw Error();
+   download(await response.text(),'FORMAT.md');
+  }catch{$('guide').textContent='Guide unavailable · Retry when online'}
+ };
  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(template);$('copy').textContent='Copied'}catch{$('copy').textContent='Select the example below to copy'}};
  $('sample').onclick=()=>download(template,'template.md');
  $('share').onclick=async()=>{try{if(navigator.share)await navigator.share({title:'MD Review template',text:template});else $('copy').click()}catch{}};
@@ -276,7 +306,7 @@ function carryOver(entries){
   for(const item of doc.items){
    const old=byId.get(item.id);
    if(!old||item.status||item.note||!(old.status||old.note))continue;
-   if(item.name===old.name&&item.data[0]===old.data[0]&&item.data[1]===old.data[1]&&
+   if(item.name===old.name&&(item.commentOnly&&old.commentOnly||item.data[0]===old.data[0]&&item.data[1]===old.data[1])&&
       item.labels.join('|')===old.labels.join('|'))pairs.push([item,old]);
   }
   if(pairs.length)candidates.push({saved,pairs,resume:prior[saved.index]?.id});

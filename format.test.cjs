@@ -1,0 +1,36 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {parse,serialize}=require('./format.js');
+const template=fs.readFileSync('template.md','utf8');
+assert(fs.readFileSync('app.js','utf8').includes(template));
+assert.equal(parse(fs.readFileSync('FORMAT.md','utf8').split('```markdown\n')[1].split('```')[0]).items.length,2);
+const legacy='# Sample\n\n## Section\n\n### 01 · First\n\n**Edit** · Page 1\n\n| Anchor | Proposed | Your response |\n| --- | --- | --- |\n| One | Two | Accepted <br> A &#124; B |\n\nNotes\n\n### NOTES · Other comments\n\n| Scope | Comment only | Your response |\n| --- | --- | --- |\n| Review | Comment | Comment <br> Test |\n';
+assert.equal(serialize(parse(legacy)),legacy);
+const converted=parse(serialize(parse(legacy),true));
+assert.equal(converted.items[0].status,'Accepted');
+assert.equal(converted.items[0].note,'A | B');
+assert.equal(converted.items[0].extra,'Notes');
+assert.equal(converted.items[1].note,'Test');
+assert.equal(converted.items[1].commentOnly,true);
+const notes=['\n  Multiline | **bold**\n\n---\n## section\n### A · B\n**Comments:**\n  ','> quote\n\n& <br> ⚙️','\n','General comments'];
+for(const newline of ['\n','\r\n']){
+ const raw=template.replaceAll('\n',newline),doc=parse(raw);
+ assert.equal(doc.items.length,4);
+ assert.equal(serialize(doc),raw);
+ doc.items[0].status='Accepted';doc.items[1].status='Rejected';
+ doc.items.forEach((i,j)=>i.note=notes[j]);
+ const result=serialize(doc);
+ assert.equal(result.match(/^- \[x\]/gm).length,2);
+ const again=parse(result);
+ assert.deepEqual(again.items.map(i=>i.note),notes);
+ assert.deepEqual(again.items.map(i=>i.status),['Accepted','Rejected','','']);
+ assert.equal(serialize(again),result);
+ again.items.forEach(i=>{i.note='';i.status=''});
+ assert.equal(serialize(again),raw);
+}
+const fenced=template.replace('A shorter verb','```md\n### 01a · Not an edit\n**Comments:**\n```\n\nA shorter verb');
+assert.equal(parse(fenced).items.length,4);
+assert.throws(()=>parse(template.replace('01b ·','01a ·')),/Duplicate/);
+assert.throws(()=>parse(template.replace('Pending','Unknown')),/Pending/);
+assert.throws(()=>parse(template.replace('**Decision:** Pending','')),/Expected/);
+console.log('Format tests passed');
