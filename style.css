@@ -107,8 +107,9 @@ header img{border-radius:27%;margin-right:0}
 
 #article img,#panel img{display:block;max-width:100%;height:auto;margin:12px auto}
 .tools,.choices{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0}
-.tools button,.tools a{display:inline-flex;align-items:center;font:600 14px system-ui;border-radius:12px;min-height:44px;padding:8px 11px}
-.tools a{background:var(--mint);text-decoration:none}
+.tools button{display:inline-flex;align-items:center;font:600 14px system-ui;border-radius:12px;min-height:44px;padding:8px 11px}
+.meta .source-file,.meta .copy-search{text-underline-offset:3px;text-decoration-thickness:1px;font-weight:550}
+.meta .copy-search+span[role=status]{color:var(--green);font-weight:600}
 .tools [aria-pressed=true],.choices [aria-pressed=true],#applyUrl,#applyEdit{background:var(--green);color:white}
 .choices{flex-direction:column}
 .choices button{text-align:left;padding:14px;font-size:16px}

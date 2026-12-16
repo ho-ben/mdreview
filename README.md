@@ -28,7 +28,7 @@ When reopening an updated file with the same document title, go to **Saved check
 
 ## Reviewing on a phone or Fold
 
-Use **Link Overleaf** or **••• → Overleaf project** once per checklist. Paste the editor address. Open Overleaf launches the project. Copy search text supplies the phrase to paste into Overleaf project search. This does not edit Overleaf or grant access. Project addresses are included in private JSON backups and excluded from Markdown exports.
+Tap a filename or use **••• → Overleaf project** once per checklist. Paste the editor address. After setup, tap the filename to open the project. Tap **Search for …** to copy just the phrase for Overleaf project search. This does not edit Overleaf or grant access. Project addresses are included in private JSON backups and excluded from Markdown exports.
 
 Revisions show word changes automatically. Toggle Redlines for clean text. Equations and code are kept intact. Very long comparisons show the original passages without highlights. Use **Edit wording** (E) for a Markdown preview. Save with Ctrl/Command + Enter, then vote again. A saved edit replaces the proposal. Keep an earlier export for the original. A legacy response table becomes a task block when its wording is edited.
 

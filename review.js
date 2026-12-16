@@ -66,26 +66,76 @@ function editWording(i){
   i.status='';dialog.close();render();
  };
 }
+function searchLink(phrase){
+ const link=document.createElement('a');
+ link.className='copy-search';link.href='#';
+ link.textContent='Search for '+phrase;
+ link.title='Copy search text';
+ link.setAttribute('aria-label','Copy search text: '+phrase);
+ link.onclick=async e=>{
+  e.preventDefault();
+  try{
+   await navigator.clipboard.writeText(phrase);
+   const notice=document.createElement('span');
+   notice.role='status';notice.textContent=' ✓ Copied';
+   link.after(notice);setTimeout(()=>notice.remove(),1400);
+  }catch{
+   modal('Copy search text','<textarea readonly id="manual"></textarea>');
+   $('manual').value=phrase;$('manual').select();
+  }
+ };
+ return link;
+}
+function locationLinks(meta,passage){
+ // Match across Markdown emphasis and automatic email links without rewriting source.
+ for(const p of meta.querySelectorAll('p')){
+  const match=/\bSearch(?: for\s+|:\s*)([^\n]+)/i.exec(p.textContent);
+  if(!match||!match[1].trim())continue;
+  const walker=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);
+  const range=document.createRange();
+  let offset=0;
+  while(walker.nextNode()){
+   const node=walker.currentNode,end=offset+node.length;
+   if(match.index>=offset&&match.index<end)range.setStart(node,match.index-offset);
+   if(match.index+match[0].length<=end){
+    range.setEnd(node,match.index+match[0].length-offset);break;
+   }
+   offset=end;
+  }
+  if(range.startContainer.parentElement.closest('a'))continue;
+  range.deleteContents();range.insertNode(searchLink(match[1].trim()));
+ }
+ const walker=document.createTreeWalker(meta,NodeFilter.SHOW_TEXT),nodes=[];
+ while(walker.nextNode()){
+  if(!walker.currentNode.parentElement.closest('a,.formula,pre'))nodes.push(walker.currentNode);
+ }
+ for(const node of nodes){
+  for(const m of [...node.data.matchAll(/[\p{L}\p{N}_./-]+\.(?:tex|bib|bst|cls|sty|eps|pdf|csv)\b/giu)].reverse()){
+   const link=document.createElement('a');
+   link.className='source-file';link.textContent=m[0];
+   if(doc.project){
+    link.href=doc.project;link.target='_blank';link.rel='noopener noreferrer';
+    link.title='Open project in Overleaf';
+   }else{
+    link.href='#';link.title='Link this checklist to Overleaf';
+    link.onclick=e=>{e.preventDefault();configureProject()};
+   }
+   const target=node.splitText(m.index);target.splitText(m[0].length);target.replaceWith(link);
+  }
+ }
+ if(passage&&!meta.querySelector('.copy-search')){
+  const phrase=passage.textContent.trim().split(/\s+/).slice(0,8).join(' ');
+  if(phrase){const p=document.createElement('p');p.append(searchLink(phrase));meta.append(p)}
+ }
+}
 function cardTools(i){
  const compare=document.querySelector('#article .compare');
  const bar=document.createElement('div');bar.className='tools';compare.before(bar);
  function button(name,id,fn){
   const el=document.createElement('button');el.id=id;el.textContent=name;el.onclick=fn;bar.append(el);return el;
  }
- if(!i.commentOnly){
-  if(doc.project){
-   const link=document.createElement('a');link.href=doc.project;link.target='_blank';link.rel='noopener noreferrer';
-   link.textContent='Open Overleaf ↗';bar.append(link);
-  }else button('Link Overleaf','linkProject',configureProject);
-  const phrase=i.meta.match(/\*\*Search:\*\*\s*([^\n]+)/i)?.[1]||i.meta.match(/Search for \*\*(.+?)\*\*/i)?.[1]||
-    (i.kind==='revision'?compare.querySelector('.passage').textContent.trim().replace(/\s+/g,' ').split(' ').slice(0,12).join(' '):'');
-  if(phrase){
-   const copy=button('Copy search text','copyPhrase',async()=>{
-    try{await navigator.clipboard.writeText(phrase);copy.textContent='Copied ✓'}
-    catch{modal('Copy search text','<textarea readonly id="manual"></textarea>');$('manual').value=phrase;$('manual').select()}
-   });copy.title=phrase;
-  }
- }else bar.remove();
+ if(!i.commentOnly)locationLinks(document.querySelector('#article .meta'),i.kind==='revision'?compare.querySelector('.passage'):null);
+ if(i.kind!=='revision')bar.remove();
  $('accept').hidden=!['task','revision'].includes(i.kind);
  $('reject').hidden=i.kind!=='revision';
  $('accept').textContent=i.kind==='task'?'✓ Done':'✓ Accept';
