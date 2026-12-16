@@ -45,9 +45,11 @@ function parse(raw){
   const t=find(responseHeader),task=find(taskPattern);
   const comments=find(/^\*\*Comments:?\*\*/i);
   const notes=id==='NOTES'&&comments>=0;
-  const base={id,name,section,a,b};
+  const type=find(/^\*\*Type:\*\* (Task|Decision|Revision)\s*$/i);
+  const kind=notes?'notes':type<0?'revision':lines[type].slice(10).trim().toLowerCase();
+  const base={id,name,section,a,b,kind};
   let item;
-  if(notes||task>=0&&find(/^\*\*Current wording\*\*/i)>=0){
+  if(notes||type>=0||task>=0&&find(/^\*\*Current wording\*\*/i)>=0){
    const bad=msg=>{throw Error('Item '+id+' (line '+(a+1)+'): '+msg)};
    if(comments<0)bad('Add **Comments:** at the end.');
    let end=b;
@@ -60,7 +62,30 @@ function parse(raw){
    if(body.every(l=>/^>( |$)/.test(l)))for(let j=0;j<body.length;j++)body[j]=body[j].replace(/^> ?/,'');
    if(inline)body.unshift(inline);
    item={...base,modern:true,commentOnly:notes,comments,end,task,note:body.join('\n'),status:'',extra:'',data:['','',''],labels:['Scope','Comment only','Your response'],meta:text(a+1,comments)};
-   if(!notes){
+   if(!notes&&kind!=='revision'){
+    const decision=find(/^\*\*Decision:\*\*/i);
+    const options=find(/^\*\*Options\*\*\s*$/i);
+    const stop=kind==='decision'?options:decision;
+    if(!(task>=0&&task<type&&type<stop&&stop<=decision&&decision<comments))
+     bad('Expected a checkbox, Type, optional Options, Decision and Comments.');
+    item.meta=[text(a+1,task),text(task+1,type),text(type+1,stop)].filter(Boolean).join('\n\n');
+    item.prompt=lines[task].match(taskPattern)[2];
+    if(item.prompt==='Review proposed change')item.prompt='';
+    item.decision=decision;
+    const answer=lines[decision].split('**').slice(2).join('**').trim();
+    if(kind==='decision'){
+     const choices=lines.slice(options+1,decision).filter(x=>x.trim());
+     if(choices.some(x=>!/^[-*+] +\S/.test(x)))bad('Use one bullet per option.');
+     item.options=choices.map(x=>x.slice(1).trim());
+     if(item.options.length<2||new Set(item.options).size!==item.options.length||item.options.includes('Pending'))bad('Supply distinct options. Pending is reserved.');
+     if(answer!=='Pending'&&!item.options.includes(answer))bad('Choose a listed option or Pending.');
+     item.choice=answer==='Pending'?'':answer;
+     item.status=item.choice?'Decided':'';
+    }else{
+     if(!['Pending','Done'].includes(answer))bad('Use Done or Pending.');
+     item.status=answer==='Done'?'Done':'';
+    }
+   }else if(!notes){
     const before=find(/^\*\*Current wording\*\*(?: · .+)?\s*$/i);
     const after=find(/^\*\*Proposed wording\*\*(?: · .+)?\s*$/i);
     const why=find(/^\*\*Rationale:?\*\*\s*$/i);
@@ -71,6 +96,7 @@ function parse(raw){
     if(!['pending','accepted','rejected'].includes(vote))bad('Use Pending, Accepted or Rejected.');
     item.status=vote==='pending'?'':vote[0].toUpperCase()+vote.slice(1);
     item.decision=decision;
+    item.start=after+1;item.stop=why<0?decision:why;
     item.data=[text(before+1,after),text(after+1,why<0?decision:why),''];
     if(!item.data[0]||!item.data[1])bad('Supply both passages or an insertion/deletion instruction.');
     item.meta=[text(a+1,task),text(task+1,before)].filter(Boolean).join('\n\n');
@@ -90,7 +116,9 @@ function parse(raw){
   }
   if(ids.has(id))throw Error('Duplicate item ID '+id);
   ids.add(id);
+  if(item.commentOnly)item.kind='notes';
   item.initialNote=item.note;
+  item.initialText=item.data[1];
   items.push(item);
   a=b;
  }
@@ -123,10 +151,12 @@ function serialize(doc,convert=false){
   if(i.modern){
    if(!i.commentOnly){
     lines[i.task]=lines[i.task].replace(/\[[ xX]\]/,i.status?'[x]':'[ ]');
-    lines[i.decision]='**Decision:** '+(i.status||'Pending');
+    lines[i.decision]='**Decision:** '+(i.choice||i.status||'Pending');
    }
    if(i.note!==i.initialNote)lines.splice(i.comments,i.end-i.comments,'**Comments:**',...quoteComment(i.note));
-  }else if(convert){
+   if(i.kind==='revision'&&i.data[1]!==i.initialText)
+    lines.splice(i.start,i.stop-i.start,'',...i.data[1].split('\n'),'');
+  }else if(convert||i.data[1]!==i.initialText){
    lines.splice(i.a,i.b-i.a,...toBlock(i),'');
   }else if(i.status||i.note||i.data[2]){
    const l=lines[i.row];

@@ -25,3 +25,11 @@ Choose **••• → Saved checklists & backups** to switch files, see progres
 Describe the source section, subsection and line above the comparison. These are searchable. After the comparison leave a blank line and add Markdown evidence tables, notes, or a fourth-level heading. Wide equations and tables scroll independently. Use superscript and subscript tags or TeX math such as `$x_i$`, `$$\Delta=2$$`, `\(x\)` and `\[x\]`. KaTeX and its fonts are bundled for offline viewing. Unsupported expressions fall back to the original text. Full LaTeX document compilation and bibliography resolution are outside this viewer.
 
 When reopening an updated file with the same document title, go to **Saved checklists & backups → Copy earlier responses**. This option appears when a saved review has answers that can fill untouched items with identical IDs, titles, labels and comparison text. Notes and source locations can differ. Review the new context before keeping a previous decision.
+
+## Reviewing on a phone or Fold
+
+Use **Link Overleaf** or **••• → Overleaf project** once per checklist. Paste the editor address. Open Overleaf launches the project. Copy search text supplies the phrase to paste into Overleaf project search. This does not edit Overleaf or grant access. Project addresses are included in private JSON backups and excluded from Markdown exports.
+
+Revisions show word changes automatically. Toggle Redlines for clean text. Equations and code are kept intact. Very long comparisons show the original passages without highlights. Use **Edit wording** (E) for a Markdown preview. Save with Ctrl/Command + Enter, then vote again. A saved edit replaces the proposal. Keep an earlier export for the original. A legacy response table becomes a task block when its wording is edited.
+
+Tap Done (A) on tasks or a numbered option (1–9) on decisions. Tap again to clear. Narrow screens stack passages. At 600 CSS pixels and wider they sit alongside each other. The checklist stays open when folding or unfolding.

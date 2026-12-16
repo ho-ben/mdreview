@@ -81,6 +81,44 @@ Delete without replacement.
 
 ---
 
+## Final checks
+
+### D01 · Where should the table appear?
+
+- [ ] Choose a location
+
+**Type:** Decision
+
+**Location:** Results › Table 1
+
+**Search:** Participant characteristics
+
+**Options**
+
+- Main text
+- Supporting information
+- Omit the table
+
+**Decision:** Pending
+
+**Comments:**
+
+---
+
+### T01 · Verify the sample size
+
+- [ ] Compare the abstract with Table 1.
+
+**Type:** Task
+
+**Location:** Abstract and Results
+
+**Decision:** Pending
+
+**Comments:**
+
+---
+
 ## General feedback
 
 ### NOTES · Other comments

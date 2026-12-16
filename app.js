@@ -83,6 +83,44 @@ Delete without replacement.
 
 ---
 
+## Final checks
+
+### D01 · Where should the table appear?
+
+- [ ] Choose a location
+
+**Type:** Decision
+
+**Location:** Results › Table 1
+
+**Search:** Participant characteristics
+
+**Options**
+
+- Main text
+- Supporting information
+- Omit the table
+
+**Decision:** Pending
+
+**Comments:**
+
+---
+
+### T01 · Verify the sample size
+
+- [ ] Compare the abstract with Table 1.
+
+**Type:** Task
+
+**Location:** Abstract and Results
+
+**Decision:** Pending
+
+**Comments:**
+
+---
+
 ## General feedback
 
 ### NOTES · Other comments
@@ -157,14 +195,14 @@ function persist(){
   $('saved').textContent='Saved locally';
  }catch{$('saved').textContent='Save failed · Download MD'}
 }
-function load(raw,name,k=prefix+crypto.randomUUID(),pos=0){
+function load(raw,name,k=prefix+crypto.randomUUID(),pos=0,project="",clean=false){
  const next=parse(raw);
- doc=next;doc.name=name;key=k;index=pos;filter=query='';
+ doc=next;doc.project=projectLink(project);doc.clean=!!clean;doc.name=name;key=k;index=pos;filter=query='';
  dialog.close();render();
 }
 function restore(k){
  const s=JSON.parse(localStorage.getItem(k));
- load(s.raw,s.name,k,s.index);
+ load(s.raw,s.name,k,s.index,s.project,s.clean);
 }
 function progress(){
  const total=doc.items.filter(i=>!i.commentOnly).length;
@@ -172,7 +210,7 @@ function progress(){
  return n+' of '+total+' reviewed<progress max="'+(total||1)+'" value="'+n+'"></progress>';
 }
 function matches(i){
- return (!filter||(filter==='Notes'?i.note:!i.commentOnly&&(i.status||'Pending')===filter))&&[i.id,i.section,i.name,i.meta,i.extra,...i.data.slice(0,2),i.note].join(' ').toLowerCase().includes(query.toLowerCase());
+ return (!filter||(filter==='Notes'?i.note:!i.commentOnly&&(i.status||'Pending')===filter))&&[i.id,i.section,i.name,i.meta,i.extra,i.prompt,...(i.options||[]),...i.data.slice(0,2),i.note].join(' ').toLowerCase().includes(query.toLowerCase());
 }
 function list(scroll=false){
  if(!$('list'))return;
@@ -180,7 +218,7 @@ function list(scroll=false){
  doc.items.forEach((i,j)=>{
   if(!matches(i))return;
   if(section!==i.section){section=i.section;html+='<h4>'+esc(section)+'</h4>'}
-  html+='<button data-pos="'+j+'" aria-current="'+(j===index)+'"><span>'+esc(i.id)+'</span>'+esc(i.name)+'<i class="'+(i.status==='Accepted'?'yes':'no')+'">'+(i.note?'✎ ':'')+(i.status==='Accepted'?'✓':i.status?'✕':'')+'</i></button>';
+  html+='<button data-pos="'+j+'" aria-current="'+(j===index)+'"><span>'+esc(i.id)+'</span>'+esc(i.name)+'<i class="'+(i.status==='Rejected'?'no':'yes')+'">'+(i.note?'✎ ':'')+(i.status==='Rejected'?'✕':i.status?'✓':'')+'</i></button>';
  });
  $('list').innerHTML=html||'No matching edits';
  if(scroll){
@@ -192,7 +230,7 @@ function sidebar(){
  $('rail').innerHTML='';
  const target=compact.matches?$('panel'):$('rail');
  if(compact.matches)modal('Edits','');
- target.innerHTML='<h2>'+esc(doc.title)+'</h2><div id="meter">'+progress()+'</div><div class="row"><input id="search" placeholder="Find an edit" aria-label="Search"><select id="filter" aria-label="Filter"><option value="">All edits</option><option>Pending</option><option>Accepted</option><option>Rejected</option><option value="Notes">Commented</option></select></div><div id="list"></div>';
+ target.innerHTML='<h2>'+esc(doc.title)+'</h2><div id="meter">'+progress()+'</div><div class="row"><input id="search" placeholder="Find an edit" aria-label="Search"><select id="filter" aria-label="Filter"><option value="">All edits</option><option>Pending</option><option>Accepted</option><option>Rejected</option><option>Done</option><option>Decided</option><option value="Notes">Commented</option></select></div><div id="list"></div>';
  $('search').value=query;$('filter').value=filter;
  $('search').oninput=e=>{query=e.target.value;list();arrows()};
  $('filter').onchange=e=>{filter=e.target.value;list();arrows()};
@@ -209,13 +247,12 @@ function arrows(){
 }
 function render(){
  const i=current();
- $('article').innerHTML='<div class="row"><div class="eyebrow">'+esc(i.section)+' &nbsp; / &nbsp; '+esc(i.id)+'</div><div class="tag" id="status"></div></div><h1>'+esc(i.name)+'</h1><div class="meta">'+md(i.meta)+'</div><div class="compare">'+[0,1].map(n=>'<section><div class="eyebrow">'+esc(i.labels[n])+'</div>'+md(i.data[n])+'</section>').join('')+'</div><div class="note">'+md(i.extra)+'</div>';
+ $('article').innerHTML='<div class="row"><div class="eyebrow">'+esc(i.kind)+' · '+esc(i.section)+' &nbsp; / &nbsp; '+esc(i.id)+'</div><div class="tag" id="status"></div></div><h1>'+esc(i.name)+'</h1><div class="meta">'+md(i.meta)+'</div><div class="compare">'+[0,1].map(n=>'<section><div class="eyebrow">'+esc(i.labels[n])+'</div><div class="passage">'+md(i.data[n])+'</div></section>').join('')+'</div><div class="note">'+md(i.extra)+'</div>';
  if(i.prompt){
   const prompt=document.createElement('p');prompt.textContent=i.prompt;
   $('article').querySelector('.meta').prepend(prompt);
  }
- if(i.commentOnly)$('article').querySelector('.compare').remove();
- $('accept').hidden=$('reject').hidden=i.commentOnly;
+ cardTools(i);
  $('comment').rows=i.commentOnly?8:3;
  $('comment').placeholder=i.commentOnly?'Add any other comments…':'Suggest a change or leave a note…';
  $('comment').value=i.note;
@@ -225,13 +262,13 @@ function render(){
 function update(){
  const i=current();
  $('status').textContent=i.commentOnly?'Optional':i.status||'Pending';
- $('accept').setAttribute('aria-pressed',i.status==='Accepted');
+ $('accept').setAttribute('aria-pressed',i.status==='Accepted'||i.status==='Done');
  $('reject').setAttribute('aria-pressed',i.status==='Rejected');
  if($('meter'))$('meter').innerHTML=progress();
  list(true);arrows();persist();
 }
 function go(n){if(n<0)return;if(document.activeElement===$('comment'))$('comment').blur();dialog.close();index=n;render();window.scrollTo(0,0)}
-function decide(s){const i=current();if(i.commentOnly)return;i.status=i.status===s?'':s;update()}
+function decide(s){const i=current();if(i.commentOnly||i.kind==='decision')return;if(i.kind==='task'){if(s==='Rejected')return;s='Done'}i.status=i.status===s?'':s;update()}
 function modal(title,html){
  $('caption').textContent=title;$('panel').innerHTML=html;
  if(!dialog.open)dialog.showModal();
@@ -263,7 +300,7 @@ function formatHelp(){
  <button id="convert">Export current review as task list</button>
  <button id="guide">Download FORMAT.md</button>
  <button id="copy">Copy template</button><button id="share">Share template</button><button id="sample">Download template.md</button>
- <p>A check means reviewed. The Decision field records Accepted or Rejected. Keep NOTES at the end for other comments.</p>
+ <p>A check means reviewed. Use revisions for wording, decisions for choices and tasks for completion. Keep NOTES at the end for other comments.</p>
  <pre>${esc(template)}</pre>`);
  $('convert').onclick=()=>download(serialize(doc,true),doc.name.replace(/\.(md|txt|markdown)$/i,'')+'-tasks.md');
  $('guide').onclick=async()=>{
@@ -280,16 +317,17 @@ function formatHelp(){
 }
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();install=e});
 $('more').onclick=()=>{
- modal('MD Review',`<button id="library">Saved checklists &amp; backups</button><button id="context">Document notes & references</button><button id="format">Format &amp; share template</button><button id="install">Install app</button>
- <h2>Keyboard</h2><p>← → move between edits · A accept · R reject · C comment · Esc leave comment · / search · Ctrl or ⌘ S download</p>
+ modal('MD Review',`<button id="project">Overleaf project</button><button id="library">Saved checklists &amp; backups</button><button id="context">Document notes & references</button><button id="format">Format &amp; share template</button><button id="install">Install app</button>
+ <h2>Keyboard</h2><p>← → move between edits · A accept or complete · R reject · E edit wording · 1–9 choose · C comment · Esc leave comment · / search · Ctrl or ⌘ S download</p>
  <p>Repeat a decision to clear it. Opening a file creates a separate local copy. Download a backup before clearing browser data or switching devices. Linked files stay separate.</p>`);
+ $('project').onclick=configureProject;
  $('format').onclick=formatHelp;
  $('context').onclick=()=>modal('Document notes',md(doc.info));
  $('install').onclick=async()=>{if(install){await install.prompt();install=null;dialog.close()}else modal('Install MD Review','In Chrome on Android, open the browser menu and choose Add to Home screen → Install. If already installed, open MD Review from your app drawer.')};
  $('library').onclick=showLibrary;
 };
 function snapshot(){
- return {raw:output(),index,name:doc.name,title:doc.title,updated:Date.now()};
+ return {raw:output(),project:doc.project,clean:doc.clean,index,name:doc.name,title:doc.title,updated:Date.now()};
 }
 function library(){
  const keys=Object.keys(localStorage).filter(k=>k.startsWith(prefix)&&k!==key);
@@ -306,6 +344,8 @@ function carryOver(entries){
   for(const item of doc.items){
    const old=byId.get(item.id);
    if(!old||item.status||item.note||!(old.status||old.note))continue;
+   if(item.kind!==old.kind||item.prompt!==old.prompt||JSON.stringify(item.options)!==JSON.stringify(old.options))continue;
+   if(['task','decision'].includes(item.kind)&&item.meta!==old.meta)continue;
    if(item.name===old.name&&(item.commentOnly&&old.commentOnly||item.data[0]===old.data[0]&&item.data[1]===old.data[1])&&
       item.labels.join('|')===old.labels.join('|'))pairs.push([item,old]);
   }
@@ -319,7 +359,7 @@ function offerCopy(candidates){
  $('panel').querySelectorAll('[data-from]').forEach(b=>b.onclick=()=>{
   const {pairs,resume}=candidates[b.dataset.from];
   const fresh=doc.items.every(i=>!i.status&&!i.note);
-  for(const [item,old] of pairs){item.status=old.status;item.note=old.note}
+  for(const [item,old] of pairs){item.status=old.status;item.choice=old.choice;item.note=old.note}
   const pos=doc.items.findIndex(i=>i.id===resume);
   go(fresh&&pos>=0?pos:index);
  });
@@ -345,7 +385,7 @@ function showLibrary(){
  $('addFile').onclick=()=>$('file').click();
  $('backup').onclick=()=>{
   const data={format:'mdreview-library',version:1,created:new Date().toISOString(),active:0,
-   checklists:entries.map(({raw,name,index,updated})=>({raw,name,index,updated}))};
+   checklists:entries.map(({raw,name,index,updated,project,clean})=>({raw,name,index,updated,project,clean}))};
   download(JSON.stringify(data,null,2),'mdreview-'+data.created.slice(0,19).replaceAll(':','-')+'.json');
  };
  $('import').onclick=()=>$('backupFile').click();
@@ -354,7 +394,7 @@ function validateRecord(s){
  if(typeof s?.name!=='string'||typeof s.raw!=='string'||!Number.isInteger(s.index))throw Error();
  const parsed=parse(s.raw);
  if(!parsed.items[s.index])throw Error();
- return {raw:s.raw,name:s.name,title:parsed.title,index:s.index,
+ return {raw:s.raw,project:projectLink(s.project),clean:!!s.clean,name:s.name,title:parsed.title,index:s.index,
   updated:Number.isSafeInteger(s.updated)?s.updated:Date.now()};
 }
 $('backupFile').onchange=async e=>{
@@ -368,7 +408,7 @@ $('backupFile').onchange=async e=>{
   const existing=library();
   const additions=new Map();
   const ids=records.map(s=>{
-   const n=existing.findIndex(t=>s.name===t.name&&s.raw===t.raw&&s.index===t.index);
+   const n=existing.findIndex(t=>s.name===t.name&&s.raw===t.raw&&s.index===t.index&&s.project===projectLink(t.project)&&s.clean===!!t.clean);
    if(n!==-1)return existing.splice(n,1)[0].id;
    const id=prefix+crypto.randomUUID();
    additions.set(id,s);
@@ -402,7 +442,9 @@ document.addEventListener('keydown',e=>{
  if(e.target===$('comment')){if(e.key==='Escape')e.target.blur();return}
  if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.target.matches('input,select,textarea'))return;
  const action={a:'accept',r:'reject',arrowleft:'prev',arrowright:'next'}[e.key.toLowerCase()];
- if(action)$(action).click();
+ if(action&&!$(action).hidden)$(action).click();
+ if(e.key==='e')$('editWording')?.click();
+ if(/^[1-9]$/.test(e.key))document.querySelector('.choices')?.children[Number(e.key)-1]?.click();
  if(e.key==='c'){e.preventDefault();$('comment').focus()}
  if(e.key==='/'){e.preventDefault();if(compact.matches)sidebar();$('search').focus()}
 });

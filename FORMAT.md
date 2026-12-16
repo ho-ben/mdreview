@@ -59,3 +59,48 @@ Leave suggestions that apply to the whole document here.
 - Reserve `### NOTES · Other comments` for the final optional field. Omit the checkbox, comparison and decision for this item. It does not count toward completion.
 - Use `$x_i$` or `$$\Delta=2$$` for math, ordinary Markdown links for citations, and standard Markdown table alignment. For a self-contained figure use `![Caption](data:image/png;base64,...)` with actual PNG, JPEG, GIF or WebP data. Web images appear as links to protect privacy. Relative files need to travel with the Markdown and are not read automatically. Large embedded files consume browser storage.
 - Older three-column checklists with a final **Your response** column are still supported. Open either format directly. Download preserves the input format. To convert an older review with its decisions and comments, choose **••• → Format & share template → Export current review as task list**. This downloads a new copy. Preserve the original as a backup.
+
+## Three card types
+
+The wording rules above apply to **Revision** cards. You can omit the type for revisions. To make a **Task** or **Decision**, put the type directly below the checkbox and omit both wording fields. See [template.md](template.md) for a complete checklist including the final Other comments card.
+
+```markdown
+### T01 · Verify sample size
+
+- [ ] Check Table 1 against the abstract.
+
+**Type:** Task
+
+**Location:** Results › Table 1
+
+**Search:** Participant characteristics
+
+**Decision:** Pending
+
+**Comments:**
+
+---
+
+### D01 · Choose the table location
+
+- [ ] Select one location
+
+**Type:** Decision
+
+**Options**
+
+- Main text
+- Appendix
+
+**Decision:** Pending
+
+**Comments:**
+
+---
+```
+
+Tasks record Done or Pending. Decisions record the exact selected bullet text or Pending. Give at least two different plain text options. Use Pending only for unanswered decisions. Put optional context above Options. Each selection checks the box. Select again to clear.
+
+For Overleaf, put a short literal phrase from your source on one line after **Search:**. The app also recognizes the older “Search for **phrase**” convention. Without a search field, revisions use the opening words of the current passage. Link the project in the app. The project address stays out of Markdown.
+
+Saving edited wording clears the previous vote for another review. Editing a legacy table proposal converts that individual item to a task block on export so multiline Markdown remains intact.
